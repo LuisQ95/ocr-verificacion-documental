@@ -14,7 +14,7 @@ colorama==0.4.6
 defusedxml==0.7.1
 et_xmlfile==2.0.0
 fastapi==0.143.2
-filelock==4.2.4
+filelock==4.3.0
 fsspec==2026.9.0
 h11==0.16.0
 h5py==3.16.0
