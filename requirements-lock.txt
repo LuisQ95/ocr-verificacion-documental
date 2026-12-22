@@ -60,7 +60,7 @@ shapely==2.2.0
 six==1.17.0
 starlette==1.10.0
 sympy==1.14.0
-torch==2.13.0+cu130
+torch==2.16.0
 torchvision==0.28.0+cu130
 tqdm==4.70.1
 typing_extensions==4.16.0
