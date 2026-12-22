@@ -17,3 +17,11 @@ def test_only_the_profile_loader_names_a_profile():
              *(ROOT / "evaluation_viewer").glob("*.py")]
     assert not [f.name for f in files if "import" in f.read_text(encoding="utf-8")
                 and "profiles.operator_certification" in f.read_text(encoding="utf-8")]
+
+
+def test_pillow_imagemath_is_not_used():
+    """La auditoría de dependencias ignora CVE-2026-137940 (Pillow 13.0.0, división en ImageMath) porque el proyecto
+    no usa ImageMath. Si se empieza a usar, la excepción deja de valer: hay que quitarla o actualizar Pillow."""
+    files = [f for d in ("verification", "viewer", "evaluation_viewer", "audit", "training", "scripts")
+             for f in (ROOT / d).rglob("*.py")]
+    assert not [f.name for f in files if "ImageMath" in f.read_text(encoding="utf-8")]
