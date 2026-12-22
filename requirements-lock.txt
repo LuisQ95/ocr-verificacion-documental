@@ -62,7 +62,7 @@ starlette==1.10.0
 sympy==1.14.0
 torch==2.13.0+cu130
 torchvision==0.28.0+cu130
-tqdm==4.70.1
+tqdm==4.70.2
 typing_extensions==4.16.0
 typing-inspection==0.4.4
 tzdata==2026.5
