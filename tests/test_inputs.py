@@ -125,3 +125,17 @@ def test_electronic_seal():
                          "<FE>2026-10-01T10:00:00</FE><CV>ABC123</CV></DD></TED>")
     assert t == {"FOLIO": "500012345678", "RUN": "12345678-5", "NOM": "JUAN PEREZ", "FE": "2026-10-01T10:00:00",
                  "CV": "ABC123"}
+
+
+def test_tiff_with_extreme_32_bit_values_is_read_as_gray(tmp_path):
+    """Un TIFF de enteros de 32 bits (modo "I") con INT32_MIN, como el de CVE-2026-137940 de Pillow 13.0.0, se
+    convierte a gris de 8 bits al abrirse: ningún paso del flujo hace aritmética de Pillow sobre esos enteros."""
+    path = tmp_path / "enteros.tiff"
+    px = np.full((40, 60), np.iinfo(np.int32).min, dtype=np.int32)
+    px[:, 30:] = -1
+    Image.fromarray(px, mode="I").save(path)
+    with Image.open(path) as im:
+        assert im.mode == "I"
+    gray = L.load_image(path)
+    assert gray.dtype == np.uint8 and gray.shape == (40, 60)
+    assert L.units(path) == [(path, 0, 1)]
