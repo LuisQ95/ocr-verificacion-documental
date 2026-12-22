@@ -51,7 +51,7 @@ MAX_RESULTS_PER_SESSION = 50
 MAX_ATTEMPTS, LOCK_TIMEOUT_S = 5, 15 * 60
 
 app = FastAPI(title="Visor de pruebas", docs_url=None, redoc_url=None, openapi_url=None)
-_cfg = A.load()
+_cfg = A.load(A.CONFIG_PATH)
 _cfg_version = A.version(A.CONFIG_PATH)
 """Versión (fecha de modificación) de access.json leída: si el archivo cambia, se relee sin reiniciar el visor."""
 _sessions = {}
@@ -370,7 +370,7 @@ def main():
     """Arranca el visor en la dirección configurada (exige contraseña definida); sin registro de accesos."""
     cfg = _config()
     if not cfg.get("clave"):
-        raise SystemExit("Defina primero la contraseña: python -m evaluation_viewer.configure --clave")
+        raise SystemExit("Defina primero la contraseña: python -m evaluation_viewer.configure --key")
     print(f"Visor de pruebas en http://{cfg['host']}:{cfg['puerto']}  "
           f"(IP permitidas: {', '.join(cfg['ips_permitidas']) or 'solo esta PC'}; los cambios de acceso rigen sin "
           "reiniciar)", flush=True)
