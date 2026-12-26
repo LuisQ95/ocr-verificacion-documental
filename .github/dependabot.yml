@@ -10,6 +10,8 @@ updates:
     ignore:
       - dependency-name: "huggingface-hub"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "rapidfuzz"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
