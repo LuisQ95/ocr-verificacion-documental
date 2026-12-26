@@ -43,7 +43,7 @@ pluggy==1.7.0
 protobuf==7.36.2
 pyclipper==1.4.0
 pydantic==2.14.1
-pydantic_core==2.50.1
+pydantic_core==2.50.5
 Pygments==2.21.0
 pymupdf==1.28.2
 pypdfium2==5.14.0
