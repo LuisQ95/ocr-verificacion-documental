@@ -12,6 +12,7 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "rapidfuzz"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "pydantic-core"
 
   - package-ecosystem: "github-actions"
     directory: "/"
