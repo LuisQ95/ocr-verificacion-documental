@@ -10,10 +10,16 @@ from .normalize import MONTH_ABBR, MONTHS, text_key, date_value
 
 VALUES_COLUMN_X = 195
 """Límite (pt): los encabezados de anotación empiezan a la izquierda de esto; su texto, desde ~211."""
+STRAY_WORD_GAP = 30
+"""Separación (pt) desde la que una palabra corta al inicio de la línea se considera suelta (no es parte de ella)."""
 
 
 def lines(words):
-    """Agrupa palabras por línea (centro vertical) y las ordena de izquierda a derecha."""
+    """Agrupa palabras por línea (centro vertical) y las ordena de izquierda a derecha.
+
+    El inicio de la línea (x0) ignora una palabra corta del borde izquierdo que es una mancha leída como texto: más
+    del doble de alta que la mediana de la línea o separada del resto por más de STRAY_WORD_GAP ("Eje"). Si no, mueve
+    una línea de detalle a la columna de los encabezados y la convierte en una anotación nueva."""
     if not words:
         return []
     height = statistics.median(p["bbox"][3] - p["bbox"][1] for p in words)
@@ -28,7 +34,10 @@ def lines(words):
     res = []
     for l in out:
         ps = sorted(l["p"], key=lambda p: p["bbox"][0])
-        res.append({"x0": ps[0]["bbox"][0], "texto": " ".join(p["texto"] for p in ps),
+        stray = len(ps) > 1 and len(ps[0]["texto"]) <= 3 and (
+            ps[1]["bbox"][0] - ps[0]["bbox"][2] > STRAY_WORD_GAP
+            or ps[0]["bbox"][3] - ps[0]["bbox"][1] > 2 * statistics.median(p["bbox"][3] - p["bbox"][1] for p in ps))
+        res.append({"x0": ps[1 if stray else 0]["bbox"][0], "texto": " ".join(p["texto"] for p in ps),
                     "conf": min(p.get("conf", 1.0) for p in ps)})
     return res
 

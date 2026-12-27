@@ -201,6 +201,7 @@ def assemble_document(ps, pl):
     - `formato_ajeno`: etiquetas impresas del formato FUERA de cada zona pero en las líneas vecinas (hasta 30 pt
       arriba o abajo). Si aparecen dentro del valor leído, la zona se leyó corrida una línea (desalineación), no es
       un dato cambiado.
+    - `formato_fijo`: todas las palabras impresas del formato (títulos y etiquetas) de las páginas del documento.
     """
     pid0 = ps[0].get("plantilla")
     kind = P.DOCUMENT_TYPE.get(pid0) if pid0 else None
@@ -246,6 +247,8 @@ def assemble_document(ps, pl):
                                              if (x1 < r[0] or x0 > r[2] or y1 < r[1] or y0 > r[3])
                                              and y1 >= r[1] - 30 and y0 <= r[3] + 30
                                              for t in N.text_key(txt).split() if len(t) >= 4 and t.isalpha()}
+    doc["formato_fijo"] = {t for p in ps if p.get("plantilla") and not p.get("ilegible")
+                           for *_, txt in pl[p["plantilla"]]["palabras_fijas"] for t in N.text_key(txt).split()}
     doc["formato"] = "PDF_NATIVO" if not doc["es_ocr"] else ("IMAGEN" if doc["entrada"] == "imagen" else "ESCANEADO")
     return doc
 
