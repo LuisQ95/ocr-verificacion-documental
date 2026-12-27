@@ -212,12 +212,45 @@ def test_illegible_document_is_not_compared():
 def test_shifted_zone_with_neighbor_label_does_not_accuse():
     """Si la zona leída contiene la etiqueta de un campo vecino (zona corrida), queda en observación; sin esa señal,
     la misma diferencia acusa."""
-    doc = _doc({"nombre": "JUAN PEREZ SOTO", "domicilio": "Fecha nacimiento: 24 Abril 1992"},
+    doc = _doc({"nombre": "JUAN PEREZ SOTO", "domicilio": "FECHA NACIMIENTO: 24 ABRIL 1992"},
                formato_ajeno={"domicilio": {"FECHA", "NACIMIENTO"}})
     r = K.compare_document(doc, JS, ZONES, {}, date(2026, 10, 18))
     assert r["veredicto"] == K.FLAGGED
     doc["formato_ajeno"] = {}
     assert K.compare_document(doc, JS, ZONES, {}, date(2026, 10, 18))["veredicto"] == K.FORGED
+
+
+def test_zone_read_as_template_title_does_not_accuse():
+    """Si lo leído en una comuna es solo texto impreso del formato (el título del documento), la zona se leyó
+    desalineada: queda en observación. Otra comuna sigue acusando, y en un texto libre como la empresa el texto del
+    formato ("AMECO CHILE") puede ser un dato cambiado: acusa."""
+    zones = ZONES | {"comuna": {"tipo": "categorico", "clave": "Comuna"},
+                     "empresa": {"tipo": "descriptivo", "clave": "Empresa"}}
+    js = JS | {"Comuna": "CHILLAN", "Empresa": "MONTAJES ANDINOS LTDA"}
+    fixed = {"HOJA", "DE", "VIDA", "AMECO", "CHILE"}
+    base = {"nombre": "JUAN PEREZ SOTO", "domicilio": "COLON 1560", "empresa": "MONTAJES ANDINOS LTDA"}
+    doc = _doc(base | {"comuna": "HOJA DE VIDA"}, formato_fijo=fixed)
+    assert K.compare_document(doc, js, zones, {}, date(2026, 10, 18))["veredicto"] == K.FLAGGED
+    doc = _doc(base | {"comuna": "TALCA"}, formato_fijo=fixed)
+    assert K.compare_document(doc, js, zones, {}, date(2026, 10, 18))["veredicto"] == K.FORGED
+    doc = _doc(base | {"comuna": "CHILLAN", "empresa": "AMECO CHILE"}, formato_fijo=fixed)
+    assert K.compare_document(doc, js, zones, {}, date(2026, 10, 18))["veredicto"] == K.FORGED
+
+
+def test_reading_artifacts_do_not_accuse():
+    """Minúsculas raras o un paréntesis suelto en un dato en mayúsculas, o una palabra del dato leída dos veces, son
+    errores de lectura (revisión). Otro dato bien escrito sigue acusando."""
+    assert K.compare_value("descriptivo", "PASAJE ANGAMOS 1275 VILLA LOS ANDES",
+                           "PASAJE ANGAMOS 1275 de Valora) LOS ANDES", True, 0.95)[0] == K.DOUBTFUL
+    assert K.compare_value("descriptivo", "PASAJE ANGAMOS 1275 VILLA LOS ANDES",
+                           "AVENIDA LIBERTAD 450 LOS ANDES", True, 0.95)[0] == K.DIFFERENT
+    assert K.compare_value("descriptivo", "AMECO CHILE", "CONSTRUCTORA PACIFICO SUR SpA", True, 0.95)[0] == K.DIFFERENT
+    official = ("Grúa Móvil Sobre Camión TADANO ATF 70G-4. Eje Accionamiento: 8x6x8; "
+                "Capacidad Nominal: 70 toneladas (77 US Tons.)")
+    read = official.replace("(77 US", "Accionamiento: Solutions US")
+    assert K.compare_value("descriptivo", official, read, True, 0.97)[0] == K.DOUBTFUL
+    edited = official.replace("TADANO ATF 70G-4", "LIEBHERR LTM 1090-4.2")
+    assert K.compare_value("descriptivo", official, edited, True, 0.97)[0] == K.DIFFERENT
 
 
 def test_document_with_another_id():
@@ -279,6 +312,23 @@ def test_cut_annotation_without_date_and_license_on_page_2():
     doc = {"licencias": [], "anotaciones": [undated], "antecedentes": {}, "conf_min": 1.0}
     fields = K._compare_rows(doc, js, date(2026, 10, 1), False, has_p2=False)
     assert K.DIFFERENT not in {c["estado"] for c in fields}
+
+
+def test_stray_word_does_not_turn_detail_into_new_annotation():
+    """Una palabra corta suelta o una mancha alta a la izquierda ("Eje") no mueve la línea de detalle a la columna
+    de encabezados: sigue siendo detalle de la anotación anterior. Un encabezado real, con su primera palabra pegada
+    al resto, sí empieza a la izquierda."""
+    def word(t, x0):
+        return {"texto": t, "bbox": [x0, 100, x0 + 6 * len(t), 110], "conf": 0.99}
+    line = HV.lines([word("Eje", 140), word("CONCEPCION", 210), word("POR", 275), word("REPROBAR", 300)])
+    assert line[0]["x0"] == 210
+    smudge = dict(word("Eje", 140), bbox=[140, 80, 205, 130])
+    assert HV.lines([smudge, word("CONCEPCION", 210), word("POR", 275), word("REPROBAR", 300)])[0]["x0"] == 210
+    header = HV.lines([word("DENEGACION", 40), word("DE", 105), word("LICENCIA", 120)])
+    assert header[0]["x0"] == 40
+    f = HV.parse([_lines("DENEGACION DE LICENCIA", x0=40) + _lines("CON FECHA 30-09-2018 HA SIDO DENEGADA")
+                  + [dict(line[0], conf=0.99)] + _lines("FECHA ANOTACION 23 OCTUBRE 2018")])
+    assert len(f["anotaciones"]) == 1 and f["anotaciones"][0]["fecha"] == date(2018, 10, 23)
 
 
 def test_background_changing_after_issue():

@@ -57,6 +57,8 @@ def json_value(js, key):
 VALID_VALUES = {"estado_evaluacion": {"APROBADO", "REPROBADO"}, "evaluacion_practica": {"APROBADO", "REPROBADO"},
            "nota_aprobacion_final": {"APROBADO", "REPROBADO"}, "licencia_ley": {"18290"}}
 """Valores posibles de los campos cerrados: leer otro valor es un error de lectura, no una falsificación."""
+LOWER_LIKE_UPPER = set("cosuvwxz")
+"""Minúsculas casi iguales a su mayúscula: el OCR las confunde al leer texto en mayúsculas sin que sea un error raro."""
 OTHER_FIELD_VALUE = ("APROBAD", "REPROBAD")
 """Raíz de los valores de los campos cerrados. Si aparece dentro de un nombre, un domicilio o un código, el OCR leyó
 algo ajeno al campo (una firma, un timbre o la interfaz de una captura): es una lectura contaminada, no un dato
@@ -150,7 +152,35 @@ def compare_value(kind, official, read_value, is_ocr, conf, zone=""):
             foreign = [v for v in OTHER_FIELD_VALUE if v in kl.replace(" ", "") and v not in ko.replace(" ", "")]
             if foreign:
                 return DOUBTFUL, f"la lectura incluye texto de otro campo ({foreign[0]}...): lectura contaminada"
+    if kind in ("identidad", "descriptivo", "categorico"):
+        artifact = _reading_artifact(official, le)
+        if artifact:
+            return DOUBTFUL, artifact
     return state, reason
+
+
+def _reading_artifact(official, read_value):
+    """Motivo si la diferencia tiene la forma de un error del OCR y no de una edición; "" si no.
+
+    - Minúsculas que no se parecen a su mayúscula (a, e, l, r...) o paréntesis sin pareja en un valor que el formato
+      imprime todo en mayúsculas, cuando al menos la mitad de las palabras oficiales se leyeron igual: quien edita la
+      imagen imita el formato; el OCR, en cambio, confunde letras y lee manchas como signos ("VILLA" leído
+      "de Valora)"). Un valor del todo distinto ("CONSTRUCTORA PACIFICO SUR SpA" en vez de "AMECO CHILE") sigue
+      siendo otro dato, aunque tenga minúsculas.
+    - Una palabra del valor oficial leída más veces de las que aparece, con el resto casi igual: el OCR leyó dos
+      veces un mismo recorte; nadie gana nada repitiendo una palabra del dato.
+    """
+    ko, kl = N.text_key(official).split(), N.text_key(read_value).split()
+    letters = [ch for ch in official if ch.isalpha()]
+    kept = sum(t in kl for t in ko) / len(ko) if ko else 0
+    if letters and all(ch.isupper() for ch in letters) and kept >= 0.5:
+        odd = [ch for ch in read_value if ch.islower() and ch not in LOWER_LIKE_UPPER]
+        if odd or read_value.count("(") != read_value.count(")"):
+            return "minúsculas o signos sueltos en un dato impreso en mayúsculas: error de lectura"
+    repeated = [t for t in set(kl) if len(t) >= 6 and t.isalpha() and 0 < ko.count(t) < kl.count(t)]
+    if repeated and len(ko) >= 6 and fuzz.ratio(" ".join(ko), " ".join(kl)) >= 85:
+        return f"palabra del dato leída dos veces ({repeated[0]}): recorte leído dos veces"
+    return ""
 
 
 def _compare_value(kind, official, read_value, is_ocr, conf, zone=""):
@@ -499,12 +529,24 @@ def verdict(fields, signals, illegible=False, copy_doc=False, outdated=False):
     return v, list(dict.fromkeys(reasons))
 
 
+def _only_format_text(read_value, official, fixed_words):
+    """True si lo leído son solo palabras impresas del formato (un título o una etiqueta, con al menos una palabra de
+    4+ letras) que no forman parte del valor oficial: la zona se leyó desalineada, nadie escribe "HOJA DE VIDA"
+    como comuna. Solo se usa en campos categóricos abiertos (comuna, municipalidad...): en un texto libre el formato
+    puede ser un dato real (la empresa "AMECO CHILE" también está impresa en el encabezado) y en los campos cerrados
+    (APROBADO/REPROBADO) la etiqueta impresa es justamente el valor que un falsificador cambiaría."""
+    tokens = N.text_key(read_value).split()
+    return bool(tokens) and any(len(t) >= 4 for t in tokens) and all(t in fixed_words for t in tokens) \
+        and not set(tokens) & set(N.text_key(official).split())
+
+
 def compare_document(doc, js, doc_templates, declared, today):
     """doc: lectura agrupada de un documento (valores por zona, filas de la Hoja de Vida, señales técnicas).
     js: dato oficial (o None). Devuelve campos, señales y dictamen.
 
     - Lo que no se pudo leer no se compara: acusaría por datos "faltantes" que solo son ilegibles.
-    - Una diferencia en una zona que contiene texto impreso del formato vecino es una lectura desalineada (DUDOSO).
+    - Una diferencia en una zona que contiene texto impreso del formato vecino, o que es solo texto impreso del
+      formato (un título leído como dato), es una lectura desalineada (DUDOSO).
     - Identidad: el documento debe estar a nombre del RUT declarado. Solo un RUT completo y válido (dígito
       verificador) puede ser "de otra persona"; una lectura parcial no.
     - La cabecera de la página 2 repite nombre, RUN y fecha de nacimiento: si la página 1 ya confirmó el valor, una
@@ -537,6 +579,10 @@ def compare_document(doc, js, doc_templates, declared, today):
                     - set(N.text_key(official).split())
                 if foreign:
                     e, m = DOUBTFUL, (f"la zona contiene texto impreso del formato ({', '.join(sorted(foreign)[:3])}): "
+                                    "lectura desalineada")
+                elif info["tipo"] == "categorico" and zone not in VALID_VALUES \
+                        and _only_format_text(owned, official, doc.get("formato_fijo", set())):
+                    e, m = DOUBTFUL, (f"se leyó solo texto impreso del formato ('{N.clean_text(owned)}'): "
                                     "lectura desalineada")
             fields.append({"zona": zone, "oficial": official, "postulante": read_value, "estado": e, "motivo": m,
                            "conf": round(conf, 3)})
