@@ -13,7 +13,7 @@ click==8.5.0
 colorama==0.4.6
 defusedxml==0.7.1
 et_xmlfile==2.0.0
-fastapi==0.165.2
+fastapi==0.168.4
 filelock==4.3.0
 fsspec==2026.9.0
 h11==0.16.0
@@ -34,7 +34,7 @@ numpy==2.2.6
 onnx==1.23.2
 opencv-python==4.14.0.94
 openpyxl==3.1.5
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.2
 packaging==26.3
 pandas==2.3.3
 pillow==13.0.0
@@ -52,7 +52,7 @@ python-dateutil==3.0.0
 python-doctr==1.0.1
 pytz==2026.5
 PyYAML==6.0.3
-qrcode==8.2
+qrcode==8.3.1
 RapidFuzz==3.14.6
 scipy==1.15.3
 setuptools==84.1.0
@@ -64,7 +64,7 @@ torch==2.13.0+cu130
 torchvision==0.28.0+cu130
 tqdm==4.70.2
 typing_extensions==4.16.0
-typing-inspection==0.4.4
+typing-inspection==0.4.5
 tzdata==2026.5
 uvicorn==0.54.0
 validators==0.36.0
