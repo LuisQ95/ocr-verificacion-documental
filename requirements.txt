@@ -17,7 +17,7 @@ python-doctr==1.0.1          # detección (DBNet) + reconocimiento (PARSeq)
 # --- Documentos e imágenes
 pymupdf==2.3              # lectura de PDF, texto nativo, fuentes, metadatos, render
 opencv-python==4.14.0.94     # alineación con la plantilla (ORB/SIFT + homografía)
-numpy==2.2.6
+numpy==2.5.5
 pillow>=13.0                 # 13.0 corrige fallas de seguridad del decodificador
 pillow-heif>=1.8             # fotos HEIC de iPhone
 zxing-cpp==3.1.1             # lectura de códigos QR
