@@ -42,7 +42,7 @@ pillow_heif==1.8.1
 pluggy==1.7.0
 protobuf==7.36.2
 pyclipper==1.4.0
-pydantic==2.14.1
+pydantic==2.14.4
 pydantic_core==2.50.1
 Pygments==2.21.0
 pymupdf==2.3
