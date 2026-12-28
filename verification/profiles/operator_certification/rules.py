@@ -13,6 +13,7 @@ Dictamen por documento (en este orden de prioridad):
 """
 
 import re
+from collections import Counter
 from datetime import date
 
 from rapidfuzz import fuzz
@@ -73,6 +74,15 @@ PAGE2_SUFFIX = " (pág. 2)"
 EVALUATOR_ZONES = ("evaluador1_nombre", "evaluador2_nombre", "evaluador_de_competencia")
 """Nombres de los evaluadores. Quien falsifica pone el nombre de otro evaluador; una lectura casi idéntica al oficial
 (1-2 caracteres) es un error de lectura de la firma o del timbre vecino, no un cambio."""
+
+
+def _missing_number(official, read_value):
+    """Primera cifra del dato oficial que no aparece en la lectura ("" si están todas).
+
+    Un texto casi idéntico puede esconder el único cambio que importa: "70 toneladas" por "60 toneladas" se parece en
+    más de un 92 %. Las cifras de más que agrega el OCR (un punto leído como "4") no cuentan; solo la que falta."""
+    missing = Counter(re.findall(r"\d+", str(official))) - Counter(re.findall(r"\d+", str(read_value)))
+    return next(iter(missing), "")
 
 
 def _ocr_similar(a, b, max_dist=2):
@@ -245,6 +255,9 @@ def _compare_value(kind, official, read_value, is_ocr, conf, zone=""):
     if is_ocr and K.ocr_key(of) == K.ocr_key(le):
         return TOLERATED, "solo difieren caracteres confundibles del OCR"
     if is_ocr and kind == "descriptivo" and len(ko) >= 14 and fuzz.ratio(ko, kl) >= 92:
+        number = _missing_number(of, le)
+        if number:
+            return DOUBTFUL, f"texto casi idéntico pero falta la cifra {number} del dato oficial: revisar"
         return TOLERATED, "texto casi idéntico (ruido de OCR)"
     return different()
 
@@ -376,10 +389,17 @@ def _compare_rows(doc_rows, js, issue, is_ocr, has_p2=True):
         sim = fuzz.ratio(ad["Detalle"], ao["Detalle"])
         cut_at = not has_p2 and 10 <= len(ad["Detalle"]) < len(ao["Detalle"]) and \
             fuzz.ratio(ad["Detalle"], ao["Detalle"][:len(ad["Detalle"])]) >= (88 if is_ocr else 97)
-        if sim >= 97 or (is_ocr and sim >= 88):
+        close = sim >= 97 or (is_ocr and sim >= 88)
+        number = _missing_number(ao["Detalle"], ad["Detalle"]) if close and sim < 100 else ""
+        if cut_at and not (close and not number):
+            visible = re.sub(r"\d+$", "", ao["Detalle"][:len(ad["Detalle"])])
+            number = _missing_number(visible, ad["Detalle"])
+        if close and not number:
             e, m = (EQUAL if sim == 100 else TOLERATED), ("" if sim == 100 else "texto casi idéntico")
-        elif cut_at:
+        elif cut_at and not number:
             e, m = TOLERATED, "el texto sigue en la página 2 (no entregada): coincide lo visible"
+        elif number:
+            e, m = (DOUBTFUL if is_ocr else DIFFERENT), f"texto casi idéntico pero falta la cifra {number} del oficial"
         elif is_ocr and ad["conf"] < C.OCR_HIGH_CONF:
             e, m = DOUBTFUL, f"texto de la anotación leído con confianza baja ({ad['conf']:.2f})"
         else:

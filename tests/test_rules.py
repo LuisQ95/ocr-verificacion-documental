@@ -253,6 +253,36 @@ def test_reading_artifacts_do_not_accuse():
     assert K.compare_value("descriptivo", official, edited, True, 0.97)[0] == K.DIFFERENT
 
 
+def test_changed_figure_in_long_text_is_reviewed():
+    """Un texto largo casi idéntico al oficial se tolera como ruido de OCR, salvo que falte una cifra del oficial (el
+    tonelaje cambiado): eso va a revisión, porque el OCR también cambia cifras. Una cifra de más no cuenta."""
+    official = ("Grúa Móvil Sobre Camión TADANO ATF 70G-4. Eje Accionamiento: 8x6x8; "
+                "Capacidad Nominal: 70 toneladas (77 US Tons.)")
+    state, reason = K.compare_value("descriptivo", official, official.replace("70 toneladas", "60 toneladas"), True, 0.97)
+    assert state == K.DOUBTFUL and "cifra 70" in reason
+    address = "CALLE SAN LUIS 2815 . POBLACION LA PAMPA"
+    assert K.compare_value("descriptivo", address, "CALLE SAN LUIS 2815 4 POBLACION LA PAMPA", True, 0.9)[0] == \
+        K.TOLERATED
+
+
+def test_changed_figure_in_annotation_is_not_tolerated():
+    """El detalle de una anotación con el número de rol cambiado no se tolera: revisión en OCR, falsificación en un
+    documento nativo (sin ruido de lectura)."""
+    detail = RECORD_JSON["Anotaciones"][0]["Detalle"]
+
+    def state(text, is_ocr):
+        """Estado del detalle de la anotación leído como `text`."""
+        row = {"Tipo": "INFRACCION GRAVE", "fecha": date(1994, 6, 14), "conf": 0.99, "Detalle": text}
+        doc = {"licencias": [], "anotaciones": [row], "antecedentes": {}, "conf_min": 0.99}
+        fields = K._compare_rows(doc, RECORD_JSON, date(2026, 10, 1), is_ocr, has_p2=True)
+        return [c["estado"] for c in fields if c["zona"].startswith("anotación")][0]
+
+    assert state(detail, True) == K.EQUAL
+    assert state(detail.replace("44055", "44085"), True) == K.DOUBTFUL
+    assert state(detail.replace("44055", "44085"), False) == K.DIFFERENT
+    assert state(detail.replace("SERENA", "SERENo"), True) == K.TOLERATED
+
+
 def test_document_with_another_id():
     """Un documento auténtico pero de otra persona (otro RUT que el declarado) es una señal de fraude de identidad."""
     zones = {"rut": {"tipo": "rut", "clave": "RUT"}}
