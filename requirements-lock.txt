@@ -48,7 +48,7 @@ Pygments==2.21.0
 pymupdf==2.3
 pypdfium2==5.14.0
 pytest==9.2.0
-python-dateutil==3.0.0
+python-dateutil==4.0.0
 python-doctr==1.0.1
 pytz==2026.5
 PyYAML==6.0.3
