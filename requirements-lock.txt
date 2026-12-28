@@ -64,7 +64,7 @@ torch==2.13.0+cu130
 torchvision==0.28.0+cu130
 tqdm==4.70.2
 typing_extensions==4.16.0
-typing-inspection==0.4.4
+typing-inspection==0.4.5
 tzdata==2026.5
 uvicorn==0.54.0
 validators==0.36.0
